@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>삼다 레벨업 실적 대시보드</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box !important; margin: 0; padding: 0; }
+  :root {
+    --g1: #16a34a; --g1-bg: #dcfce7; --g1-border: #86efac;
+    --g2: #2563eb; --g2-bg: #dbeafe; --g2-border: #93c5fd;
+    --g3: #dc2626; --g3-bg: #fee2e2; --g3-border: #fca5a5;
+    --orange: #ea580c; --orange-bg: #fff7ed;
+    --gray: #64748b; --gray-bg: #f8fafc; --gray-border: #e2e8f0;
+    --primary: #1e40af; --primary-bg: #eff6ff;
+    --shadow: 0 2px 8px rgba(0,0,0,0.08);
+    --radius: 10px;
+  }
+  html, body { width: 100%; min-height: 100vh; background: #f1f5f9; font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; font-size: 14px; color: #1e293b; }
+  body { padding: 0; }
+
+  /* ── 헤더 ── */
+  #header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 60%, #2563eb 100%);
+    color: #fff; padding: 18px 28px 14px; position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 3px 12px rgba(30,64,175,0.35);
+  }
+  #header h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.5px; }
+  #header .sub { font-size: 0.78rem; opacity: 0.82; margin-top: 3px; }
+  #header .badge-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .hbadge { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); border-radius: 20px; padding: 3px 12px; font-size: 0.75rem; }
+
+  /* ── 필터 바 ── */
+  #filter-bar {
+    background: #fff; border-bottom: 2px solid var(--gray-border);
+    padding: 12px 28px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    position: sticky; top: 68px; z-index: 90; box-shadow: var(--shadow);
+  }
+  .filter-group { display: flex; align-items: center; gap: 6px; }
+  .filter-group label { font-size: 0.78rem; font-weight: 600; color: var(--gray); white-space: nowrap; }
+  .filter-group select {
+    border: 1.5px solid var(--gray-border); border-radius: 6px; padding: 5px 10px;
+    font-size: 0.8rem; background: #fff; cursor: pointer; min-width: 130px;
+    color: #1e293b; outline: none;
+  }
+  .filter-group select:focus { border-color: var(--primary); }
+  #btn-reset {
+    background: var(--primary); color: #fff; border: none; border-radius: 6px;
+    padding: 6px 16px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    transition: background 0.2s; white-space: nowrap;
+  }
+  #btn-reset:hover { background: #1e3a8a; }
+
+  /* ── 메인 컨테이너 ── */
+  #main { max-width: 1100px; margin: 0 auto; padding: 20px 20px 40px; }
+
+  /* ── 섹션 카드 ── */
+  .section-card {
+    background: #fff; border-radius: var(--radius); box-shadow: var(--shadow);
+    margin-bottom: 20px; overflow: hidden;
+  }
+  .section-title {
+    background: linear-gradient(90deg, #1e40af, #2563eb);
+    color: #fff; padding: 11px 20px; font-size: 0.92rem; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title .icon { font-size: 1rem; }
+  .section-body { padding: 18px 20px; }
+
+  /* ── 요약 카드 ── */
+  #summary-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .sum-card {
+    background: #fff; border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 16px 18px; text-align: center; border-top: 4px solid var(--gray-border);
+    min-width: 0;
+  }
+  .sum-card.total { border-top-color: var(--primary); }
+  .sum-card.g1 { border-top-color: var(--g1); }
+  .sum-card.g2 { border-top-color: var(--g2); }
+  .sum-card.g3 { border-top-color: var(--g3); }
+  .sum-card .num { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+  .sum-card.total .num { color: var(--primary); }
+  .sum-card.g1 .num { color: var(--g1); }
+  .sum-card.g2 .num { color: var(--g2); }
+  .sum-card.g3 .num { color: var(--g3); }
+  .sum-card .label { font-size: 0.78rem; color: var(--gray); margin-top: 4px; font-weight: 600; }
+  .sum-card .pct { font-size: 0.85rem; font-weight: 700; margin-top: 2px; }
+  .sum-card.g1 .pct { color: var(--g1); }
+  .sum-card.g2 .pct { color: var(--g2); }
+  .sum-card.g3 .pct { color: var(--g3); }
+
+  /* ── 차트1 가로바 ── */
+  .bar-chart-wrap { padding: 4px 0; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { width: 60px; font-size: 0.8rem; font-weight: 700; text-align: right; flex-shrink: 0; }
+  .bar-label.g1 { color: var(--g1); }
+  .bar-label.g2 { color: var(--g2); }
+  .bar-label.g3 { color: var(--g3); }
+  .bar-track { flex: 1; background: #f1f5f9; border-radius: 6px; height: 28px; overflow: hidden; min-width: 0; }
+  .bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding-left: 10px; font-size: 0.78rem; font-weight: 700; color: #fff; transition: width 0.6s ease; min-width: 0; }
+  .bar-fill.g1 { background: linear-gradient(90deg, #16a34a, #22c55e); }
+  .bar-fill.g2 { background: linear-gradient(90deg, #2563eb, #3b82f6); }
+  .bar-fill.g3 { background: linear-gradient(90deg, #dc2626, #ef4444); }
+  .bar-info { width: 90px; font-size: 0.78rem; color: var(--gray); flex-shrink: 0; }
+
+  /* ── 매장 리스트 테이블 ── */
+  .tbl-wrap { overflow-x: auto; overflow-y: auto; max-height: 520px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.78rem; min-width: 700px; }
+  thead th {
+    background: #1e40af; color: #fff; padding: 9px 8px; text-align: center;
+    font-weight: 700; position: sticky; top: 0; z-index: 5; white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid #f1f5f9; transition: background 0.15s; }
+  tbody tr:hover { background: #f8fafc; }
+  tbody td { padding: 8px 8px; text-align: center; white-space: nowrap; }
+  tbody td.name { text-align: left; font-weight: 600; }
+  .grade-badge {
+    display: inline-block; border-radius: 12px; padding: 2px 10px;
+    font-size: 0.72rem; font-weight: 700;
+  }
+  .grade-badge.g1 { background: var(--g1-bg); color: var(--g1); border: 1px solid var(--g1-border); }
+  .grade-badge.g2 { background: var(--g2-bg); color: var(--g2); border: 1px solid var(--g2-border); }
+  .grade-badge.g3 { background: var(--g3-bg); color: var(--g3); border: 1px solid var(--g3-border); }
+  .score-cell { font-weight: 700; }
+  .score-cell.g1 { color: var(--g1); }
+  .score-cell.g2 { color: var(--g2); }
+  .score-cell.g3 { color: var(--g3); }
+
+  /* ── 차트2 매장 상세 ── */
+  #chart2-wrap { display: none; }
+  .detail-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .detail-card {
+    background: var(--gray-bg); border: 1.5px solid var(--gray-border); border-radius: 8px;
+    padding: 12px 14px; text-align: center;
+  }
+  .detail-card .d-label { font-size: 0.72rem; color: var(--gray); font-weight: 600; margin-bottom: 4px; }
+  .detail-card .d-val { font-size: 1.3rem; font-weight: 800; color: var(--primary); }
+  .detail-card .d-sub { font-size: 0.7rem; color: var(--gray); margin-top: 2px; }
+  .detail-card.highlight { background: var(--primary-bg); border-color: var(--g2-border); }
+  .detail-card.highlight .d-val { color: var(--primary); }
+
+  /* ── 차트3 시나리오 ── */
+  #chart3-wrap { display: none; }
+  .scenario-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .scenario-card {
+    border-radius: 8px; padding: 16px; border: 2px solid;
+    min-width: 0;
+  }
+  .scenario-card.s1 { background: #fff7ed; border-color: #fb923c; }
+  .scenario-card.s2 { background: #fef9c3; border-color: #eab308; }
+  .scenario-card.s3 { background: #f0fdf4; border-color: #22c55e; }
+  .scenario-card .s-title { font-size: 0.82rem; font-weight: 800; margin-bottom: 10px; }
+  .scenario-card.s1 .s-title { color: #ea580c; }
+  .scenario-card.s2 .s-title { color: #a16207; }
+  .scenario-card.s3 .s-title { color: #16a34a; }
+  .scenario-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px dashed rgba(0,0,0,0.08); font-size: 0.75rem; }
+  .scenario-row:last-child { border-bottom: none; }
+  .scenario-row .s-key { color: var(--gray); font-weight: 600; }
+  .scenario-row .s-add { font-weight: 800; color: #dc2626; }
+  .scenario-row .s-add.ok { color: var(--g1); }
+  .scenario-target { text-align: center; margin-top: 10px; padding: 6px; border-radius: 6px; font-size: 0.8rem; font-weight: 700; }
+  .scenario-card.s1 .scenario-target { background: #fed7aa; color: #9a3412; }
+  .scenario-card.s2 .scenario-target { background: #fef08a; color: #713f12; }
+  .scenario-card.s3 .scenario-target { background: #bbf7d0; color: #14532d; }
+
+  /* ── 차트4 인사이트 ── */
+  #chart4-wrap { display: none; }
+  .insight-list { list-style: none; }
+  .insight-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 12px; border-radius: 8px; margin-bottom: 8px;
+    background: var(--gray-bg); border-left: 4px solid var(--gray-border);
+  }
+  .insight-item.good { background: var(--g1-bg); border-left-color: var(--g1); }
+  .insight-item.warn { background: #fff7ed; border-left-color: var(--orange); }
+  .insight-item.bad { background: var(--g3-bg); border-left-color: var(--g3); }
+  .insight-item .i-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+  .insight-item .i-text { font-size: 0.8rem; line-height: 1.5; }
+  .insight-item .i-text strong { font-weight: 700; }
+
+  /* ── 빈 상태 ── */
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--gray); }
+  .empty-state .e-icon { font-size: 2.5rem; margin-bottom: 10px; }
+  .empty-state p { font-size: 0.85rem; }
+
+  /* ── 반응형 ── */
+  @media (max-width: 768px) {
+    #summary-row { grid-template-columns: repeat(2, 1fr); }
+    .detail-grid { grid-template-columns: repeat(2, 1fr); }
+    .scenario-grid { grid-template-columns: 1fr; }
+    #filter-bar { padding: 10px 14px; }
+    #main { padding: 14px 10px 30px; }
+    #header { padding: 14px 14px 10px; }
+  }
+  @media (max-width: 480px) {
+    #summary-row { grid-template-columns: repeat(2, 1fr); }
+    .detail-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* 보안 */
+  body { user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<div id="header">
+  <h1>🏝️ 삼다 레벨업 실적 대시보드</h1>
+  <div class="sub">제주팀 · 2026년 4월 · 기준일: 2026-04-29 (경과 27일 / 총 28일 · 진행율 96.4%)</div>
+  <div class="badge-row">
+    <span class="hbadge">📊 현재실적 기준</span>
+    <span class="hbadge">🏪 총 39개 매장</span>
+    <span class="hbadge">🎯 3등급 → 2등급 레벨업 목표</span>
+  </div>
+</div>
+
+<!-- 필터 바 -->
+<div id="filter-bar">
+  <div class="filter-group">
+    <label>🏢 대리점</label>
+    <select id="sel-agency" onchange="applyFilters()">
+      <option value="">전체</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>🏪 매장명</label>
+    <select id="sel-store" onchange="applyFilters()">
+      <option value="">전체</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>🏅 등급</label>
+    <select id="sel-grade" onchange="applyFilters()">
+      <option value="">전체</option>
+      <option value="1">1등급</option>
+      <option value="2">2등급</option>
+      <option value="3">3등급</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>🎯 레벨업전략</label>
+    <select id="sel-strategy" onchange="applyFilters()">
+      <option value="">전체</option>
+      <option value="63">63점 전략 (→64점)</option>
+      <option value="60">60점 전략 (→61점)</option>
+    </select>
+  </div>
+  <button id="btn-reset" onclick="resetFilters()">🔄 초기화</button>
+</div>
+
+<!-- 메인 -->
+<div id="main">
+
+  <!-- 요약 카드 -->
+  <div id="summary-row">
+    <div class="sum-card total">
+      <div class="num" id="s-total">-</div>
+      <div class="label">전체 매장</div>
+      <div class="pct" style="color:var(--primary)">100%</div>
+    </div>
+    <div class="sum-card g1">
+      <div class="num" id="s-g1">-</div>
+      <div class="label">1등급 (80점↑)</div>
+      <div class="pct" id="s-g1p">-</div>
+    </div>
+    <div class="sum-card g2">
+      <div class="num" id="s-g2">-</div>
+      <div class="label">2등급 (60~79.9점)</div>
+      <div class="pct" id="s-g2p">-</div>
+    </div>
+    <div class="sum-card g3">
+      <div class="num" id="s-g3">-</div>
+      <div class="label">3등급 (59.9점↓)</div>
+      <div class="pct" id="s-g3p">-</div>
+    </div>
+  </div>
+
+  <!-- 차트1: 등급 분포 가로바 -->
+  <div class="section-card">
+    <div class="section-title"><span class="icon">📊</span> 차트 1 · 제주팀 등급 분포 현황</div>
+    <div class="section-body">
+      <div class="bar-chart-wrap" id="chart1-body"></div>
+    </div>
+  </div>
+
+  <!-- 매장별 실적 리스트 -->
+  <div class="section-card">
+    <div class="section-title"><span class="icon">📋</span> 매장별 현재 실적 현황</div>
+    <div class="section-body" style="padding:0">
+      <div class="tbl-wrap">
+        <table id="store-table">
+          <thead>
+            <tr>
+              <th>대리점</th>
+              <th>매장명</th>
+              <th>종합점수</th>
+              <th>등급</th>
+              <th>H/S판매</th>
+              <th>MNP</th>
+              <th>유선</th>
+              <th>내방고객</th>
+              <th>타사단골</th>
+              <th>NPS</th>
+            </tr>
+          </thead>
+          <tbody id="store-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 차트2: 매장 상세 (월말예상) -->
+  <div class="section-card" id="chart2-wrap">
+    <div class="section-title"><span class="icon">🔍</span> 차트 2 · 선택 매장 월말 예상 실적</div>
+    <div class="section-body" id="chart2-body"></div>
+  </div>
+
+  <!-- 차트3: 레벨업 시나리오 -->
+  <div class="section-card" id="chart3-wrap">
+    <div class="section-title"><span class="icon">🎯</span> 차트 3 · 레벨업 달성 시나리오 분석</div>
+    <div class="section-body" id="chart3-body"></div>
+  </div>
+
+  <!-- 차트4: 인사이트 -->
+  <div class="section-card" id="chart4-wrap">
+    <div class="section-title"><span class="icon">💡</span> 차트 4 · 월말 예상 지표별 개선 인사이트</div>
+    <div class="section-body" id="chart4-body"></div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+/* ═══════════════════════════════════════════════
+   보안 차단
+═══════════════════════════════════════════════ */
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  if (e.keyCode === 123 ||
+      (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) ||
+      (e.ctrlKey && e.keyCode === 85) ||
+      (e.ctrlKey && e.keyCode === 83) ||
+      (e.ctrlKey && e.keyCode === 80)) {
+    e.preventDefault(); return false;
+  }
+});
+document.addEventListener('dragstart', e => e.preventDefault());
+
+/* ═══════════════════════════════════════════════
+   데이터 (현재실적 + 월말예상실적)
+═══════════════════════════════════════════════ */
+const RAW = [
+  // [팀,대리점코드,대리점명,매장코드,매장명, HS현재,MNP현재,유선현재,내방현재,타사현재,NPS현재,위반현재, HS월말,MNP월말,유선월말,내방월말,타사월말,NPS월말,위반월말]
+  ["제주","D93102","서귀포","D931020000","서귀포 본점",169,10,14,923,10,91.58,0, 175.26,10.37,14,957.19,10.37,91.58,0],
+  ["제주","D93102","서귀포","D931020011","서귀포 녹원점",30,5,0,289,10,90.91,0, 31.11,5.19,0,299.70,10.37,90.91,0],
+  ["제주","D93104","제주광양","D931040000","제주광양 중앙로 본점",91,21,25,454,10,87.76,0, 94.37,21.78,26,470.81,10.37,87.76,0],
+  ["제주","D93104","제주광양","D931040009","제주광양 터미널점",54,9,2,579,10,95.56,0, 56,9.33,2,600.44,10.37,95.56,0],
+  ["제주","D93104","제주광양","D931040033","제주광양 연동문화점",57,8,9,411,15,96.30,0, 59.11,8.30,9,426.22,15.56,96.30,0],
+  ["제주","D93104","제주광양","D931040039","제주광양 아라점",10,2,0,199,5,85.71,0, 10.37,2.07,0,206.37,5.19,85.71,0],
+  ["제주","D93104","제주광양","D931040042","제주광양 삼화점",21,6,2,352,10,93.10,0, 21.78,6.22,2,365.04,10.37,93.10,0],
+  ["제주","D93104","제주광양","D931040043","제주광양 대학로점",9,2,0,275,8,70,0, 9.33,2.07,0,285.19,8.30,70,0],
+  ["제주","D93104","제주광양","D931040044","제주광양 서부점",22,4,0,309,6,76.47,0, 22.81,4.15,0,320.44,6.22,76.47,0],
+  ["제주","D93114","제주굿모닝","D931140002","제주굿모닝 해피점",142,16,26,1054,13,89.39,0, 147.26,16.59,27,1093.04,13.48,89.39,0],
+  ["제주","D93114","제주굿모닝","D931140004","제주굿모닝 서문점",14,0,0,264,9,93.75,0, 14.52,0,0,273.78,9.33,93.75,0],
+  ["제주","D93114","제주굿모닝","D931140005","제주굿모닝 노형뉴타운점",20,2,0,307,11,66.67,0, 20.74,2.07,0,318.37,11.41,66.67,0],
+  ["제주","D93114","제주굿모닝","D931140006","제주굿모닝 성산점",24,3,0,173,7,100,0, 24.89,3.11,0,179.41,7.26,100,0],
+  ["제주","D93114","제주굿모닝","D931140007","제주굿모닝 이도점",117,13,25,622,11,89.19,0, 121.33,13.48,26,645.04,11.41,89.19,0],
+  ["제주","D93114","제주굿모닝","D931140012","제주굿모닝 연동점",21,3,3,262,10,75,0, 21.78,3.11,3,271.70,10.37,75,0],
+  ["제주","D93114","제주굿모닝","D931140013","제주굿모닝 동우점",28,7,0,461,21,72.73,0, 29.04,7.26,0,478.07,21.78,72.73,0],
+  ["제주","D93116","JS","D931160002","JS 인제점",57,13,17,387,23,92.31,0, 59.11,13.48,17,401.33,23.85,92.31,0],
+  ["제주","D93151","제주중앙","D931510000","제주중앙 본점",56,10,7,405,7,88.89,0, 58.07,10.37,7,420,7.26,88.89,0],
+  ["제주","D93151","제주중앙","D931510001","제주중앙 연동점",31,6,2,201,7,100,0, 32.15,6.22,2,208.44,7.26,100,0],
+  ["제주","D93165","제주","D931650016","제주 본점",17,2,0,124,1,60,0, 17.63,2.07,0,128.59,1.04,60,0],
+  ["제주","D93178","제주E&T","D931780002","제주E&T 시청점",60,6,2,330,6,100,0, 62.22,6.22,2,342.22,6.22,100,0],
+  ["제주","D93178","제주E&T","D931780005","제주E&T 도남점",19,1,7,213,0,71.43,0, 19.70,1.04,7,220.89,0,71.43,0],
+  ["제주","D93178","제주E&T","D931780010","제주E&T 연북로점",14,3,0,132,0,100,0, 14.52,3.11,0,136.89,0,100,0],
+  ["제주","D93178","제주E&T","D931780012","제주E&T 삼화점",17,3,0,289,3,81.82,0, 17.63,3.11,0,299.70,3.11,81.82,0],
+  ["제주","D93178","제주E&T","D931780013","제주E&T 노형점",15,0,0,109,3,66.67,0, 15.56,0,0,113.04,3.11,66.67,0],
+  ["제주","D93179","제주정다운","D931790000","제주정다운 본점",13,0,2,120,0,90,0, 13.48,0,2,124.44,0,90,0],
+  ["제주","D93179","제주정다운","D931790003","제주정다운 외도점",16,1,0,102,0,66.67,0, 16.59,1.04,0,105.78,0,66.67,0],
+  ["제주","D93179","제주정다운","D931790005","제주정다운 서사라점",19,5,8,201,11,93.75,0, 19.70,5.19,8,208.44,11.41,93.75,0],
+  ["제주","D93180","앤유","D931800000","앤유 본점",32,5,0,281,2,96.77,0, 33.19,5.19,0,291.41,2.07,96.77,0],
+  ["제주","D93180","앤유","D931800004","앤유 한림점",7,1,0,78,0,90,0, 7.26,1.04,0,80.89,0,90,0],
+  ["제주","D93182","스마일","D931820003","스마일 남녕점",16,3,0,306,17,100,0, 16.59,3.11,0,317.33,17.63,100,0],
+  ["제주","D93182","스마일","D931820004","스마일 동홍점",54,7,2,319,5,90,0, 56,7.26,2,330.81,5.19,90,0],
+  ["제주","D93182","스마일","D931820008","스마일 대정점",24,2,0,143,0,80,0, 24.89,2.07,0,148.30,0,80,0],
+  ["제주","D93182","스마일","D931820009","스마일 삼화점",42,6,2,451,5,86.21,0, 43.56,6.22,2,467.70,5.19,86.21,0],
+  ["제주","D93182","스마일","D931820012","스마일 화북점",10,7,6,134,3,80,0, 10.37,7.26,6,138.96,3.11,80,0],
+  ["제주","D93183","오름","D931830000","오름 본점",112,83,6,408,27,100,0, 116.15,86.07,6,423.11,28,100,0],
+  ["제주","D93183","오름","D931830004","오름 아라점",55,12,15,462,44,100,0, 57.04,12.44,15,479.11,45.63,100,0],
+  ["제주","D93183","오름","D931830009","오름 인제점",68,3,2,326,12,100,0, 70.52,3.11,2,338.07,12.44,100,0],
+  ["제주","D93183","오름","D931830010","오름 한림점",17,4,0,116,6,90,0, 17.63,4.15,0,120.30,6.22,90,0],
+];
+
+/* ═══════════════════════════════════════════════
+   점수 계산 함수
+═══════════════════════════════════════════════ */
+function calcScore(hs, mnp, wire, visit, rival, nps, viol) {
+  // H/S판매 점수 (MNP 1.2배 가점)
+  const hsAdj = hs + mnp * 0.2;
+  const hsScore = Math.max(Math.min(((hsAdj - 42) / 32) * 30 + 60, 100), 0);
+  // 유선 점수
+  const wireScore = Math.max(Math.min(((wire - 5) / 8) * 30 + 60, 100), 0);
+  // 내방고객 점수 (타사단골 10% 가점, 최대 3점)
+  const visitScore = Math.max(Math.min(((visit - 303) / 179) * 30 + 60, 100), 0);
+  const rivalBonus = Math.max(Math.min(((rival - 10) / 12) * 3 + 6, 10), 0);
+  const visitTotal = visitScore + rivalBonus;
+  // NPS 점수
+  const npsScore = nps;
+  // 종합점수
+  const total = hsScore * 0.4 + wireScore * 0.1 + visitTotal * 0.3 + npsScore * 0.2 - viol;
+  return { hsScore, wireScore, visitScore, rivalBonus, visitTotal, npsScore, total };
+}
+
+function getGrade(score) {
+  if (score >= 80) return 1;
+  if (score >= 60) return 2;
+  return 3;
+}
+
+/* ═══════════════════════════════════════════════
+   데이터 가공
+═══════════════════════════════════════════════ */
+const STORES = RAW.map(r => {
+  const [team, agCode, agName, stCode, stName,
+         hs, mnp, wire, visit, rival, nps, viol,
+         hsM, mnpM, wireM, visitM, rivalM, npsM, violM] = r;
+  const cur = calcScore(hs, mnp, wire, visit, rival, nps, viol);
+  const mon = calcScore(hsM, mnpM, wireM, visitM, rivalM, npsM, violM);
+  return {
+    team, agCode, agName, stCode, stName,
+    hs, mnp, wire, visit, rival, nps, viol,
+    hsM, mnpM, wireM, visitM, rivalM, npsM, violM,
+    curScore: cur.total, curGrade: getGrade(cur.total),
+    monScore: mon.total, monGrade: getGrade(mon.total),
+    curDetail: cur, monDetail: mon
+  };
+});
+
+/* ═══════════════════════════════════════════════
+   필터 초기화
+═══════════════════════════════════════════════ */
+function initFilters() {
+  const agSel = document.getElementById('sel-agency');
+  const stSel = document.getElementById('sel-store');
+  // 대리점 목록 (코드 오름차순)
+  const agencies = [...new Set(STORES.map(s => s.agCode + '|' + s.agName))]
+    .sort((a,b) => a.split('|')[0].localeCompare(b.split('|')[0]));
+  agencies.forEach(a => {
+    const [code, name] = a.split('|');
+    const opt = document.createElement('option');
+    opt.value = code; opt.textContent = name;
+    agSel.appendChild(opt);
+  });
+  // 매장 목록 (코드 오름차순)
+  const stores = [...STORES].sort((a,b) => a.stCode.localeCompare(b.stCode));
+  stores.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.stCode; opt.textContent = s.stName;
+    stSel.appendChild(opt);
+  });
+}
+
+function resetFilters() {
+  document.getElementById('sel-agency').value = '';
+  document.getElementById('sel-store').value = '';
+  document.getElementById('sel-grade').value = '';
+  document.getElementById('sel-strategy').value = '';
+  applyFilters();
+}
+
+/* ═══════════════════════════════════════════════
+   필터 적용 & 렌더링
+═══════════════════════════════════════════════ */
+function applyFilters() {
+  const agVal = document.getElementById('sel-agency').value;
+  const stVal = document.getElementById('sel-store').value;
+  const grVal = document.getElementById('sel-grade').value;
+  const strVal = document.getElementById('sel-strategy').value;
+
+  // 매장 필터 (대리점 선택 시 매장 목록 갱신)
+  updateStoreOptions(agVal);
+
+  let filtered = STORES.filter(s => {
+    if (agVal && s.agCode !== agVal) return false;
+    if (stVal && s.stCode !== stVal) return false;
+    if (grVal && s.curGrade !== parseInt(grVal)) return false;
+    return true;
+  });
+
+  renderSummary(filtered);
+  renderChart1(filtered);
+  renderTable(filtered);
+
+  // 차트2,3,4: 매장 선택 시
+  if (stVal) {
+    const store = STORES.find(s => s.stCode === stVal);
+    if (store) {
+      renderChart2(store);
+      if (strVal) renderChart3(store, strVal);
+      else { document.getElementById('chart3-wrap').style.display = 'none'; }
+      renderChart4(store);
+    }
+  } else {
+    document.getElementById('chart2-wrap').style.display = 'none';
+    document.getElementById('chart3-wrap').style.display = 'none';
+    document.getElementById('chart4-wrap').style.display = 'none';
+    // 전략만 선택된 경우: 3등급 매장 전체 시나리오 표시
+    if (strVal) {
+      const g3stores = filtered.filter(s => s.curGrade === 3);
+      if (g3stores.length > 0) renderChart3Multi(g3stores, strVal);
+    }
+  }
+}
+
+function updateStoreOptions(agCode) {
+  const stSel = document.getElementById('sel-store');
+  const curVal = stSel.value;
+  stSel.innerHTML = '<option value="">전체</option>';
+  const stores = STORES
+    .filter(s => !agCode || s.agCode === agCode)
+    .sort((a,b) => a.stCode.localeCompare(b.stCode));
+  stores.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.stCode; opt.textContent = s.stName;
+    if (s.stCode === curVal) opt.selected = true;
+    stSel.appendChild(opt);
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   요약 카드
+═══════════════════════════════════════════════ */
+function renderSummary(data) {
+  const total = data.length;
+  const g1 = data.filter(s => s.curGrade === 1).length;
+  const g2 = data.filter(s => s.curGrade === 2).length;
+  const g3 = data.filter(s => s.curGrade === 3).length;
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-g1').textContent = g1;
+  document.getElementById('s-g2').textContent = g2;
+  document.getElementById('s-g3').textContent = g3;
+  document.getElementById('s-g1p').textContent = total ? (g1/total*100).toFixed(1)+'%' : '-';
+  document.getElementById('s-g2p').textContent = total ? (g2/total*100).toFixed(1)+'%' : '-';
+  document.getElementById('s-g3p').textContent = total ? (g3/total*100).toFixed(1)+'%' : '-';
+}
+
+/* ═══════════════════════════════════════════════
+   차트1: 가로바
+═══════════════════════════════════════════════ */
+function renderChart1(data) {
+  const total = data.length || 1;
+  const g1 = data.filter(s => s.curGrade === 1).length;
+  const g2 = data.filter(s => s.curGrade === 2).length;
+  const g3 = data.filter(s => s.curGrade === 3).length;
+  const body = document.getElementById('chart1-body');
+  const rows = [
+    { label: '1등급', cls: 'g1', cnt: g1, pct: (g1/total*100).toFixed(1) },
+    { label: '2등급', cls: 'g2', cnt: g2, pct: (g2/total*100).toFixed(1) },
+    { label: '3등급', cls: 'g3', cnt: g3, pct: (g3/total*100).toFixed(1) },
+  ];
+  body.innerHTML = rows.map(r => `
+    <div class="bar-row">
+      <div class="bar-label ${r.cls}">${r.label}</div>
+      <div class="bar-track">
+        <div class="bar-fill ${r.cls}" style="width:${r.pct}%">
+          ${r.cnt > 0 ? r.cnt + '개' : ''}
+        </div>
+      </div>
+      <div class="bar-info">${r.cnt}개 · ${r.pct}%</div>
+    </div>
+  `).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   매장 테이블
+═══════════════════════════════════════════════ */
+function renderTable(data) {
+  const sorted = [...data].sort((a,b) => {
+    if (a.agCode !== b.agCode) return a.agCode.localeCompare(b.agCode);
+    return a.stCode.localeCompare(b.stCode);
+  });
+  const tbody = document.getElementById('store-tbody');
+  if (sorted.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state"><div class="e-icon">🔍</div><p>조건에 맞는 매장이 없습니다.</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = sorted.map(s => {
+    const gc = 'g' + s.curGrade;
+    const gLabel = s.curGrade === 1 ? '1등급' : s.curGrade === 2 ? '2등급' : '3등급';
+    return `
+      <tr>
+        <td>${s.agName}</td>
+        <td class="name">${s.stName}</td>
+        <td class="score-cell ${gc}">${s.curScore.toFixed(2)}</td>
+        <td><span class="grade-badge ${gc}">${gLabel}</span></td>
+        <td>${s.hs}</td>
+        <td>${s.mnp}</td>
+        <td>${s.wire}</td>
+        <td>${s.visit.toLocaleString()}</td>
+        <td>${s.rival}</td>
+        <td>${s.nps.toFixed(1)}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   차트2: 매장 상세 (월말예상)
+═══════════════════════════════════════════════ */
+function renderChart2(s) {
+  const wrap = document.getElementById('chart2-wrap');
+  const body = document.getElementById('chart2-body');
+  wrap.style.display = 'block';
+  const gc = 'g' + s.monGrade;
+  const gLabel = s.monGrade === 1 ? '1등급' : s.monGrade === 2 ? '2등급' : '3등급';
+  const diff = s.monScore - s.curScore;
+  const diffStr = (diff >= 0 ? '+' : '') + diff.toFixed(2);
+  body.innerHTML = `
+    <div style="margin-bottom:12px; padding:10px 14px; background:var(--primary-bg); border-radius:8px; border:1.5px solid var(--g2-border);">
+      <strong style="font-size:1rem; color:var(--primary)">📍 ${s.stName}</strong>
+      <span style="margin-left:12px; font-size:0.82rem; color:var(--gray)">${s.agName} · ${s.stCode}</span>
+      <span style="margin-left:12px;"><span class="grade-badge ${gc}">${gLabel}</span></span>
+      <span style="margin-left:10px; font-size:0.82rem; color:${diff>=0?'var(--g1)':'var(--g3)'}; font-weight:700">${diffStr}점 (현재→월말)</span>
+    </div>
+    <div class="detail-grid">
+      <div class="detail-card highlight">
+        <div class="d-label">월말 종합점수</div>
+        <div class="d-val" style="color:var(--${gc.replace('g','g')})">${s.monScore.toFixed(2)}</div>
+        <div class="d-sub">현재 ${s.curScore.toFixed(2)}점</div>
+      </div>
+      <div class="detail-card">
+        <div class="d-label">H/S판매 (월말예상)</div>
+        <div class="d-val">${s.hsM.toFixed(1)}</div>
+        <div class="d-sub">현재 ${s.hs}</div>
+      </div>
+      <div class="detail-card">
+        <div class="d-label">MNP (월말예상)</div>
+        <div class="d-val">${s.mnpM.toFixed(1)}</div>
+        <div class="d-sub">현재 ${s.mnp}</div>
+      </div>
+      <div class="detail-card">
+        <div class="d-label">유선 (월말예상)</div>
+        <div class="d-val">${s.wireM.toFixed(1)}</div>
+        <div class="d-sub">현재 ${s.wire}</div>
+      </div>
+      <div class="detail-card">
+        <div class="d-label">내방고객 (월말예상)</div>
+        <div class="d-val">${Math.round(s.visitM).toLocaleString()}</div>
+        <div class="d-sub">현재 ${s.visit.toLocaleString()}</div>
+      </div>
+      <div class="detail-card">
+        <div class="d-label">타사단골 (월말예상)</div>
+        <div class="d-val">${s.rivalM.toFixed(1)}</div>
+        <div class="d-sub">현재 ${s.rival}</div>
+      </div>
+      <div class="detail-card">
+        <div class="d-label">NPS (월말예상)</div>
+        <div class="d-val">${s.npsM.toFixed(1)}</div>
+        <div class="d-sub">현재 ${s.nps.toFixed(1)}</div>
+      </div>
+      <div class="detail-card">
+        <div class="d-label">위반 감점</div>
+        <div class="d-val" style="color:${s.violM>0?'var(--g3)':'var(--g1)'}">${s.violM}</div>
+        <div class="d-sub">현재 ${s.viol}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:4px;">
+      ${[
+        {label:'H/S판매 점수', val: s.monDetail.hsScore.toFixed(1), weight:'×40%', contrib:(s.monDetail.hsScore*0.4).toFixed(2)},
+        {label:'유선 점수', val: s.monDetail.wireScore.toFixed(1), weight:'×10%', contrib:(s.monDetail.wireScore*0.1).toFixed(2)},
+        {label:'내방고객 점수', val: s.monDetail.visitTotal.toFixed(1), weight:'×30%', contrib:(s.monDetail.visitTotal*0.3).toFixed(2)},
+        {label:'NPS 점수', val: s.monDetail.npsScore.toFixed(1), weight:'×20%', contrib:(s.monDetail.npsScore*0.2).toFixed(2)},
+      ].map(c => `
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center;">
+          <div style="font-size:0.7rem;color:var(--gray);font-weight:600">${c.label}</div>
+          <div style="font-size:1.1rem;font-weight:800;color:var(--primary)">${c.val}</div>
+          <div style="font-size:0.7rem;color:var(--gray)">${c.weight} = <strong>${c.contrib}점</strong></div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+/* ═══════════════════════════════════════════════
+   차트3: 레벨업 시나리오 (단일 매장)
+═══════════════════════════════════════════════ */
+function renderChart3(s, strategy) {
+  const wrap = document.getElementById('chart3-wrap');
+  const body = document.getElementById('chart3-body');
+  wrap.style.display = 'block';
+  const target = strategy === '63' ? 64 : 61;
+  const targetLabel = strategy === '63' ? '64점 이상 (63점 전략)' : '61점 이상 (60점 전략)';
+  const curMon = s.monScore;
+  const gap = target - curMon;
+
+  if (gap <= 0) {
+    body.innerHTML = `
+      <div style="text-align:center;padding:30px;background:var(--g1-bg);border-radius:10px;border:2px solid var(--g1-border)">
+        <div style="font-size:2rem">🎉</div>
+        <div style="font-size:1rem;font-weight:700;color:var(--g1);margin-top:8px">월말 예상 종합점수 ${curMon.toFixed(2)}점으로 목표 달성!</div>
+        <div style="font-size:0.82rem;color:var(--gray);margin-top:4px">목표: ${targetLabel}</div>
+      </div>`;
+    return;
+  }
+
+  // 시나리오 3가지 생성
+  const scenarios = generateScenarios(s, target);
+  body.innerHTML = `
+    <div style="margin-bottom:14px;padding:10px 14px;background:#fff7ed;border-radius:8px;border:1.5px solid #fb923c;">
+      <strong style="color:#ea580c">🎯 목표: ${targetLabel}</strong>
+      <span style="margin-left:12px;font-size:0.82rem;color:var(--gray)">
+        월말예상 ${curMon.toFixed(2)}점 → 추가 필요: <strong style="color:#dc2626">${gap.toFixed(2)}점</strong>
+      </span>
+    </div>
+    <div class="scenario-grid">
+      ${scenarios.map((sc, i) => renderScenarioCard(sc, i, s)).join('')}
+    </div>
+  `;
+}
+
+function generateScenarios(s, target) {
+  // 현재 월말예상 기준으로 각 지표를 올려 목표 달성하는 시나리오
+  const base = s.monScore;
+  const gap = target - base;
+  if (gap <= 0) return [];
+
+  // 시나리오1: H/S판매 집중 (H/S판매 + MNP 균형)
+  const sc1 = findScenario(s, target, { hs: 1.0, mnp: 0.3, wire: 0.1, visit: 0.1, rival: 0.1, nps: 0 });
+  // 시나리오2: 내방고객 + 타사단골 집중
+  const sc2 = findScenario(s, target, { hs: 0.2, mnp: 0.1, wire: 0.1, visit: 1.0, rival: 0.5, nps: 0 });
+  // 시나리오3: 균형 전략 (전 지표 균등)
+  const sc3 = findScenario(s, target, { hs: 0.5, mnp: 0.2, wire: 0.3, visit: 0.5, rival: 0.2, nps: 0 });
+
+  return [
+    { title: '📱 시나리오 1: H/S판매 집중 전략', ...sc1 },
+    { title: '👥 시나리오 2: 내방고객 집중 전략', ...sc2 },
+    { title: '⚖️ 시나리오 3: 균형 달성 전략', ...sc3 },
+  ];
+}
+
+function findScenario(s, target, weights) {
+  // 각 지표를 가중치 비율로 증가시켜 목표 달성
+  let hs = s.hsM, mnp = s.mnpM, wire = s.wireM, visit = s.visitM, rival = s.rivalM, nps = s.npsM, viol = s.violM;
+  let score = calcScore(hs, mnp, wire, visit, rival, nps, viol).total;
+  const maxIter = 500;
+  let iter = 0;
+  const totalW = weights.hs + weights.mnp + weights.wire + weights.visit + weights.rival + weights.nps || 1;
+
+  while (score < target && iter < maxIter) {
+    iter++;
+    const step = 0.5;
+    if (weights.hs > 0) hs += step * weights.hs / totalW * 2;
+    if (weights.mnp > 0) mnp += step * weights.mnp / totalW * 2;
+    if (weights.wire > 0) wire += step * weights.wire / totalW * 2;
+    if (weights.visit > 0) visit += step * weights.visit / totalW * 50;
+    if (weights.rival > 0) rival += step * weights.rival / totalW * 2;
+    score = calcScore(hs, mnp, wire, visit, rival, nps, viol).total;
+  }
+
+  return {
+    hs: Math.ceil(hs), mnp: Math.ceil(mnp), wire: Math.ceil(wire),
+    visit: Math.ceil(visit), rival: Math.ceil(rival), nps: nps,
+    score: score,
+    addHs: Math.max(0, Math.ceil(hs) - Math.ceil(s.hsM)),
+    addMnp: Math.max(0, Math.ceil(mnp) - Math.ceil(s.mnpM)),
+    addWire: Math.max(0, Math.ceil(wire) - Math.ceil(s.wireM)),
+    addVisit: Math.max(0, Math.ceil(visit) - Math.ceil(s.visitM)),
+    addRival: Math.max(0, Math.ceil(rival) - Math.ceil(s.rivalM)),
+  };
+}
+
+function renderScenarioCard(sc, idx, s) {
+  const cls = ['s1','s2','s3'][idx];
+  const rows = [
+    { key: 'H/S판매', cur: Math.ceil(s.hsM), need: sc.hs, add: sc.addHs },
+    { key: 'MNP', cur: Math.ceil(s.mnpM), need: sc.mnp, add: sc.addMnp },
+    { key: '유선', cur: Math.ceil(s.wireM), need: sc.wire, add: sc.addWire },
+    { key: '내방고객', cur: Math.ceil(s.visitM), need: sc.visit, add: sc.addVisit },
+    { key: '타사단골', cur: Math.ceil(s.rivalM), need: sc.rival, add: sc.addRival },
+    { key: 'NPS', cur: s.npsM.toFixed(1), need: s.npsM.toFixed(1), add: 0 },
+  ];
+  return `
+    <div class="scenario-card ${cls}">
+      <div class="s-title">${sc.title}</div>
+      ${rows.map(r => `
+        <div class="scenario-row">
+          <span class="s-key">${r.key}</span>
+          <span>${r.cur} → <strong>${r.need}</strong></span>
+          <span class="s-add ${r.add === 0 ? 'ok' : ''}">
+            ${r.add > 0 ? '+' + r.add : '✓'}
+          </span>
+        </div>
+      `).join('')}
+      <div class="scenario-target">🎯 예상 종합점수: ${sc.score.toFixed(2)}점</div>
+    </div>
+  `;
+}
+
+/* 전략 선택 + 매장 미선택 시: 3등급 매장 전체 요약 */
+function renderChart3Multi(stores, strategy) {
+  const wrap = document.getElementById('chart3-wrap');
+  const body = document.getElementById('chart3-body');
+  wrap.style.display = 'block';
+  const target = strategy === '63' ? 64 : 61;
+  const targetLabel = strategy === '63' ? '64점 이상 (63점 전략)' : '61점 이상 (60점 전략)';
+
+  body.innerHTML = `
+    <div style="margin-bottom:14px;padding:10px 14px;background:#fff7ed;border-radius:8px;border:1.5px solid #fb923c;">
+      <strong style="color:#ea580c">🎯 목표: ${targetLabel}</strong>
+      <span style="margin-left:8px;font-size:0.8rem;color:var(--gray)">3등급 매장 ${stores.length}개 레벨업 대상</span>
+    </div>
+    <div style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse;font-size:0.77rem;min-width:600px">
+      <thead>
+        <tr style="background:#1e40af;color:#fff">
+          <th style="padding:8px;text-align:left">매장명</th>
+          <th style="padding:8px">현재점수</th>
+          <th style="padding:8px">월말예상</th>
+          <th style="padding:8px">필요추가</th>
+          <th style="padding:8px">H/S추가</th>
+          <th style="padding:8px">MNP추가</th>
+          <th style="padding:8px">유선추가</th>
+          <th style="padding:8px">내방추가</th>
+          <th style="padding:8px">타사추가</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${stores.map(s => {
+          const gap = target - s.monScore;
+          if (gap <= 0) {
+            return `<tr style="background:var(--g1-bg)">
+              <td style="padding:7px 8px;font-weight:600">${s.stName}</td>
+              <td style="padding:7px 8px;text-align:center;color:var(--g3)">${s.curScore.toFixed(1)}</td>
+              <td style="padding:7px 8px;text-align:center;color:var(--g1);font-weight:700">${s.monScore.toFixed(1)}</td>
+              <td colspan="6" style="padding:7px 8px;text-align:center;color:var(--g1);font-weight:700">✅ 월말 목표 달성 예상</td>
+            </tr>`;
+          }
+          const sc = findScenario(s, target, { hs: 0.5, mnp: 0.2, wire: 0.3, visit: 0.5, rival: 0.2, nps: 0 });
+          return `<tr>
+            <td style="padding:7px 8px;font-weight:600">${s.stName}</td>
+            <td style="padding:7px 8px;text-align:center;color:var(--g3)">${s.curScore.toFixed(1)}</td>
+            <td style="padding:7px 8px;text-align:center;color:var(--g2)">${s.monScore.toFixed(1)}</td>
+            <td style="padding:7px 8px;text-align:center;color:#dc2626;font-weight:700">+${gap.toFixed(1)}</td>
+            <td style="padding:7px 8px;text-align:center;color:${sc.addHs>0?'#dc2626':'var(--g1)'}">
+              ${sc.addHs > 0 ? '+'+sc.addHs : '✓'}
+            </td>
+            <td style="padding:7px 8px;text-align:center;color:${sc.addMnp>0?'#dc2626':'var(--g1)'}">
+              ${sc.addMnp > 0 ? '+'+sc.addMnp : '✓'}
+            </td>
+            <td style="padding:7px 8px;text-align:center;color:${sc.addWire>0?'#dc2626':'var(--g1)'}">
+              ${sc.addWire > 0 ? '+'+sc.addWire : '✓'}
+            </td>
+            <td style="padding:7px 8px;text-align:center;color:${sc.addVisit>0?'#dc2626':'var(--g1)'}">
+              ${sc.addVisit > 0 ? '+'+sc.addVisit : '✓'}
+            </td>
+            <td style="padding:7px 8px;text-align:center;color:${sc.addRival>0?'#dc2626':'var(--g1)'}">
+              ${sc.addRival > 0 ? '+'+sc.addRival : '✓'}
+            </td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    </div>
+  `;
+}
+
+/* ═══════════════════════════════════════════════
+   차트4: 인사이트
+═══════════════════════════════════════════════ */
+function renderChart4(s) {
+  const wrap = document.getElementById('chart4-wrap');
+  const body = document.getElementById('chart4-body');
+  wrap.style.display = 'block';
+  const m = s.monDetail;
+  const insights = [];
+
+  // H/S판매 분석
+  if (m.hsScore >= 90) {
+    insights.push({ type: 'good', icon: '🏆', text: `<strong>H/S판매 우수!</strong> 월말 예상 점수 ${m.hsScore.toFixed(1)}점으로 최상위권입니다. MNP 가점(1.2배) 효과가 잘 반영되고 있습니다.` });
+  } else if (m.hsScore >= 70) {
+    insights.push({ type: 'warn', icon: '📱', text: `<strong>H/S판매 개선 여지 있음.</strong> 현재 ${m.hsScore.toFixed(1)}점 → MNP 판매를 ${Math.ceil((s.mnpM||0)+2)}건 이상 달성하면 점수 향상 가능합니다.` });
+  } else {
+    insights.push({ type: 'bad', icon: '⚠️', text: `<strong>H/S판매 집중 필요!</strong> 월말 예상 ${m.hsScore.toFixed(1)}점으로 낮습니다. H/S판매 목표 대비 달성률을 높이고 MNP 유치에 집중하세요.` });
+  }
+
+  // 유선 분석
+  if (m.wireScore >= 80) {
+    insights.push({ type: 'good', icon: '📞', text: `<strong>유선 실적 양호!</strong> ${m.wireScore.toFixed(1)}점으로 안정적입니다.` });
+  } else if (s.wireM < 5) {
+    insights.push({ type: 'bad', icon: '📞', text: `<strong>유선 실적 부진!</strong> 월말 예상 ${s.wireM.toFixed(1)}건으로 기준(5건) 미달입니다. 유선 상품 적극 제안이 필요합니다.` });
+  } else {
+    insights.push({ type: 'warn', icon: '📞', text: `<strong>유선 실적 보통.</strong> ${m.wireScore.toFixed(1)}점 → 유선 ${Math.ceil(s.wireM+2)}건 달성 시 점수 향상 가능합니다.` });
+  }
+
+  // 내방고객 분석
+  if (m.visitScore >= 90) {
+    insights.push({ type: 'good', icon: '👥', text: `<strong>내방고객 우수!</strong> ${m.visitScore.toFixed(1)}점으로 고객 유입이 활발합니다.` });
+  } else if (s.visitM < 303) {
+    insights.push({ type: 'bad', icon: '👥', text: `<strong>내방고객 부족!</strong> 월말 예상 ${Math.round(s.visitM)}명으로 기준(303명) 미달입니다. 고객 유입 활동을 강화하세요.` });
+  } else {
+    insights.push({ type: 'warn', icon: '👥', text: `<strong>내방고객 개선 가능.</strong> ${m.visitScore.toFixed(1)}점 → 타사단골 유치 강화로 가점(최대 3점) 확보를 노리세요.` });
+  }
+
+  // 타사단골 분석
+  if (m.rivalBonus >= 8) {
+    insights.push({ type: 'good', icon: '🔄', text: `<strong>타사단골 가점 우수!</strong> ${m.rivalBonus.toFixed(1)}점 가점으로 내방고객 점수를 크게 높이고 있습니다.` });
+  } else if (s.rivalM < 10) {
+    insights.push({ type: 'warn', icon: '🔄', text: `<strong>타사단골 가점 미흡.</strong> 월말 예상 ${s.rivalM.toFixed(1)}명 → 10명 이상 달성 시 가점 6점 이상 확보 가능합니다.` });
+  }
+
+  // NPS 분석
+  if (s.npsM >= 90) {
+    insights.push({ type: 'good', icon: '⭐', text: `<strong>NPS 최우수!</strong> ${s.npsM.toFixed(1)}점으로 고객 만족도가 매우 높습니다. 이 수준을 유지하세요.` });
+  } else if (s.npsM < 70) {
+    insights.push({ type: 'bad', icon: '⭐', text: `<strong>NPS 개선 필요!</strong> ${s.npsM.toFixed(1)}점으로 낮습니다. 고객 응대 품질 향상과 사후 관리에 집중하세요.` });
+  } else {
+    insights.push({ type: 'warn', icon: '⭐', text: `<strong>NPS 보통 수준.</strong> ${s.npsM.toFixed(1)}점 → 고객 만족도 향상 활동으로 90점 이상을 목표로 하세요.` });
+  }
+
+  // 등급 전망
+  const monGrade = s.monGrade;
+  if (monGrade === 1) {
+    insights.push({ type: 'good', icon: '🥇', text: `<strong>월말 1등급 달성 예상!</strong> 종합점수 ${s.monScore.toFixed(2)}점으로 최우수 등급 유지가 기대됩니다.` });
+  } else if (monGrade === 2) {
+    insights.push({ type: 'warn', icon: '🥈', text: `<strong>월말 2등급 예상.</strong> 종합점수 ${s.monScore.toFixed(2)}점 → 80점 달성을 위해 ${(80-s.monScore).toFixed(2)}점 추가 필요합니다.` });
+  } else {
+    insights.push({ type: 'bad', icon: '🚨', text: `<strong>월말 3등급 위험!</strong> 종합점수 ${s.monScore.toFixed(2)}점 → 60점 달성을 위해 ${(60-s.monScore).toFixed(2)}점 추가 필요합니다. 레벨업 전략 필터를 활용하세요.` });
+  }
+
+  body.innerHTML = `<ul class="insight-list">${insights.map(i => `
+    <li class="insight-item ${i.type}">
+      <span class="i-icon">${i.icon}</span>
+      <span class="i-text">${i.text}</span>
+    </li>
+  `).join('')}</ul>`;
+}
+
+/* ═══════════════════════════════════════════════
+   초기 실행
+═══════════════════════════════════════════════ */
+initFilters();
+applyFilters();
+</script>
+</body>
+</html>
